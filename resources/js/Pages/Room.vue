@@ -162,7 +162,7 @@ const initRoom = async () => {
     // 4. Subscribe to Laravel Echo Public Channel for Signaling and Chats
     window.Echo.channel(`room.${props.room.id}`)
         .listen('.webrtc-signal', (payload) => {
-            const { type, data } = payload;
+            const { type, data } = payload.signal || payload;
             console.log("Menerima signaling event:", type);
 
             if (type === 'guest-joined') {
