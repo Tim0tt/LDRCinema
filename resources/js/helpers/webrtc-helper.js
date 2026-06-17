@@ -18,13 +18,32 @@ export class LdrWebRtcHelper {
         this.localStream = null; // webcam & mic
         this.screenStream = null; // share screen
 
-        // STUN servers configuration
+        // ICE servers configuration (STUN + TURN for NAT traversal in cloud environments)
         this.iceConfig = {
             iceServers: [
                 { urls: 'stun:stun.l.google.com:19302' },
                 { urls: 'stun:stun1.l.google.com:19302' },
-                { urls: 'stun:stun2.l.google.com:19302' }
-            ]
+                { urls: 'stun:stun2.l.google.com:19302' },
+                { urls: 'stun:stun3.l.google.com:19302' },
+                { urls: 'stun:stun4.l.google.com:19302' },
+                // TURN relay servers (open relay project - for demo/testing)
+                {
+                    urls: 'turn:a.relay.metered.ca:80',
+                    username: 'openrelayproject',
+                    credential: 'openrelayproject',
+                },
+                {
+                    urls: 'turn:a.relay.metered.ca:443',
+                    username: 'openrelayproject',
+                    credential: 'openrelayproject',
+                },
+                {
+                    urls: 'turn:a.relay.metered.ca:443?transport=tcp',
+                    username: 'openrelayproject',
+                    credential: 'openrelayproject',
+                },
+            ],
+            iceCandidatePoolSize: 100,
         };
     }
 
@@ -103,7 +122,7 @@ export class LdrWebRtcHelper {
     async handleVideoOffer(offer) {
         this.initVideoPeer();
         try {
-            await this.videoPeer.setRemoteDescription(new RTCSessionDescription(offer));
+            await this.videoPeer.setRemoteDescription(offer);
             const answer = await this.videoPeer.createAnswer();
             await this.videoPeer.setLocalDescription(answer);
             this.onSignalToSend('video-answer', answer);
@@ -118,7 +137,7 @@ export class LdrWebRtcHelper {
     async handleVideoAnswer(answer) {
         try {
             if (this.videoPeer) {
-                await this.videoPeer.setRemoteDescription(new RTCSessionDescription(answer));
+                await this.videoPeer.setRemoteDescription(answer);
             }
         } catch (error) {
             console.error("Gagal memproses WebRTC video answer:", error);
