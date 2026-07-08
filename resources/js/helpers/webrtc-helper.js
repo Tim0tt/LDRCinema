@@ -54,8 +54,18 @@ export class LdrWebRtcHelper {
         try {
             this.localStream = await navigator.mediaDevices.getUserMedia({
                 video: videoEnabled ? { width: 640, height: 480, frameRate: 24 } : false,
-                audio: audioEnabled
+                audio: audioEnabled ? {
+                    echoCancellation: true,
+                    noiseSuppression: true,
+                    autoGainControl: true
+                } : false
             });
+            
+            // Ensure audio tracks are tracked even if video fails
+            if (audioEnabled && this.localStream.getAudioTracks().length > 0) {
+                console.log("Audio tracks berhasil diakses:", this.localStream.getAudioTracks().length);
+            }
+            
             return this.localStream;
         } catch (error) {
             console.error("Gagal mengakses kamera/mikrofon:", error);
@@ -80,15 +90,21 @@ export class LdrWebRtcHelper {
         if (this.localStream) {
             this.localStream.getTracks().forEach(track => {
                 this.videoPeer.addTrack(track, this.localStream);
+                console.log("Added local track:", track.kind);
             });
         }
 
-        // Handle remote stream
+        // Handle remote stream - ensure we're collecting all tracks into one stream
+        let remoteVideoStream = null;
         this.videoPeer.ontrack = (event) => {
-            console.log("Menerima track video call dari remote peer");
-            if (event.streams && event.streams[0]) {
-                this.onRemoteStream(event.streams[0]);
+            console.log("Menerima track video call dari remote peer, jenis:", event.track.kind);
+            
+            if (!remoteVideoStream) {
+                remoteVideoStream = new MediaStream();
             }
+            
+            remoteVideoStream.addTrack(event.track);
+            this.onRemoteStream(remoteVideoStream);
         };
 
         // Handle ICE Candidates
@@ -110,6 +126,7 @@ export class LdrWebRtcHelper {
                 offerToReceiveVideo: true
             });
             await this.videoPeer.setLocalDescription(offer);
+            console.log("Video offer dibuat, local description set");
             this.onSignalToSend('video-offer', offer);
         } catch (error) {
             console.error("Gagal membuat WebRTC video offer:", error);
@@ -122,9 +139,10 @@ export class LdrWebRtcHelper {
     async handleVideoOffer(offer) {
         this.initVideoPeer();
         try {
-            await this.videoPeer.setRemoteDescription(offer);
+            await this.videoPeer.setRemoteDescription(new RTCSessionDescription(offer));
             const answer = await this.videoPeer.createAnswer();
             await this.videoPeer.setLocalDescription(answer);
+            console.log("Video answer dibuat, local description set");
             this.onSignalToSend('video-answer', answer);
         } catch (error) {
             console.error("Gagal merespon WebRTC video offer:", error);
@@ -137,7 +155,8 @@ export class LdrWebRtcHelper {
     async handleVideoAnswer(answer) {
         try {
             if (this.videoPeer) {
-                await this.videoPeer.setRemoteDescription(answer);
+                await this.videoPeer.setRemoteDescription(new RTCSessionDescription(answer));
+                console.log("Video answer diterima dan diset");
             }
         } catch (error) {
             console.error("Gagal memproses WebRTC video answer:", error);

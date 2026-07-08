@@ -117,7 +117,9 @@ const initRoom = async () => {
         props.isHost,
         (camStream) => {
             // Callback remote camera received
-            console.log("Mendapatkan remote camera stream");
+            console.log("Mendapatkan remote camera stream dengan tracks:", 
+                camStream.getVideoTracks().length, "video,", 
+                camStream.getAudioTracks().length, "audio");
             remoteCamStream.value = camStream;
             isPartnerConnected.value = true;
             nextTick(() => {
